@@ -1,0 +1,385 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="dark"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI | Eryoung2的个人博客</title><meta name="keywords" content="k8s"><meta name="author" content="ErYoung2"><meta name="copyright" content="ErYoung2"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#0d0d0d"><meta name="description" content="深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI在云原生领域，Kubernetes（K8s）之所以能够成为容器编排的事实标准，很大程度上归功于其高度可扩展的插件化架构。Kubernetes 本身并不直接“制造”容器、搭建物理网络或提供底层存储，而是将自己定位为“控制平面与编排大脑”，通过定义清晰的标准接口，把计算、网络、存储的具体实现彻底解耦并交给社区与生态厂商。 这三大支">
+<meta property="og:type" content="article">
+<meta property="og:title" content="深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI">
+<meta property="og:url" content="http://eryoung2.github.io/2026/12/04/%E6%B7%B1%E5%85%A5%E6%B5%85%E5%87%BA-Kubernetes-%E4%B8%89%E5%A4%A7%E6%A0%B8%E5%BF%83%E6%8E%A5%E5%8F%A3%EF%BC%9ACRI%E3%80%81CNI-%E4%B8%8E-CSI/index.html">
+<meta property="og:site_name" content="Eryoung2的个人博客">
+<meta property="og:description" content="深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI在云原生领域，Kubernetes（K8s）之所以能够成为容器编排的事实标准，很大程度上归功于其高度可扩展的插件化架构。Kubernetes 本身并不直接“制造”容器、搭建物理网络或提供底层存储，而是将自己定位为“控制平面与编排大脑”，通过定义清晰的标准接口，把计算、网络、存储的具体实现彻底解耦并交给社区与生态厂商。 这三大支">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-04T12:59:41.000Z">
+<meta property="article:modified_time" content="2026-12-04T13:04:03.404Z">
+<meta property="article:author" content="ErYoung2">
+<meta property="article:tag" content="k8s">
+<meta name="twitter:card" content="summary"><link rel="shortcut icon" href="/img/favicon.png"><link rel="canonical" href="http://eryoung2.github.io/2026/12/04/%E6%B7%B1%E5%85%A5%E6%B5%85%E5%87%BA-Kubernetes-%E4%B8%89%E5%A4%A7%E6%A0%B8%E5%BF%83%E6%8E%A5%E5%8F%A3%EF%BC%9ACRI%E3%80%81CNI-%E4%B8%8E-CSI/"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6/css/all.min.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fancyapps/ui/dist/fancybox.css" media="print" onload="this.media='all'"><script>const GLOBAL_CONFIG = { 
+  root: '/',
+  algolia: undefined,
+  localSearch: undefined,
+  translate: undefined,
+  noticeOutdate: undefined,
+  highlight: {"plugin":"highlighjs","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false},
+  copy: {
+    success: '复制成功',
+    error: '复制错误',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  date_suffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'fancybox',
+  Snackbar: undefined,
+  source: {
+    justifiedGallery: {
+      js: 'https://cdn.jsdelivr.net/npm/flickr-justified-gallery@2/dist/fjGallery.min.js',
+      css: 'https://cdn.jsdelivr.net/npm/flickr-justified-gallery@2/dist/fjGallery.min.css'
+    }
+  },
+  isPhotoFigcaption: false,
+  islazyload: false,
+  isAnchor: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI',
+  isPost: true,
+  isHome: false,
+  isHighlightShrink: false,
+  isToc: true,
+  postUpdate: '2026-12-04 21:04:03'
+}</script><noscript><style type="text/css">
+  #nav {
+    opacity: 1
+  }
+  .justified-gallery img {
+    opacity: 1
+  }
+
+  #recent-posts time,
+  #post-meta time {
+    display: inline !important
+  }
+</style></noscript><script>(win=>{
+    win.saveToLocal = {
+      set: function setWithExpiry(key, value, ttl) {
+        if (ttl === 0) return
+        const now = new Date()
+        const expiryDay = ttl * 86400000
+        const item = {
+          value: value,
+          expiry: now.getTime() + expiryDay,
+        }
+        localStorage.setItem(key, JSON.stringify(item))
+      },
+
+      get: function getWithExpiry(key) {
+        const itemStr = localStorage.getItem(key)
+
+        if (!itemStr) {
+          return undefined
+        }
+        const item = JSON.parse(itemStr)
+        const now = new Date()
+
+        if (now.getTime() > item.expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return item.value
+      }
+    }
+  
+    win.getScript = url => new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = url
+      script.async = true
+      script.onerror = reject
+      script.onload = script.onreadystatechange = function() {
+        const loadState = this.readyState
+        if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+        script.onload = script.onreadystatechange = null
+        resolve()
+      }
+      document.head.appendChild(script)
+    })
+  
+      win.activateDarkMode = function () {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      win.activateLightMode = function () {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+      const t = saveToLocal.get('theme')
+    
+          if (t === 'dark') activateDarkMode()
+          else if (t === 'light') activateLightMode()
+        
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        if (asideStatus === 'hide') {
+          document.documentElement.classList.add('hide-aside')
+        } else {
+          document.documentElement.classList.remove('hide-aside')
+        }
+      }
+    
+    const detectApple = () => {
+      if(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)){
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+    })(window)</script><link rel="stylesheet" href="/css/rate.css"><meta name="generator" content="Hexo 6.3.0"><link rel="alternate" href="/atom.xml" title="Eryoung2的个人博客" type="application/atom+xml">
+</head><body><div id="loading-box"><div class="loading-left-bg"></div><div class="loading-right-bg"></div><div class="spinner-box"><div class="configure-border-1"><div class="configure-core"></div></div><div class="configure-border-2"><div class="configure-core"></div></div><div class="loading-word">加载中...</div></div></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img is-center"><img src="/img/panda.png" onerror="onerror=null;src='/img/friend_404.gif'" alt="avatar"/></div><div class="sidebar-site-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">145</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">71</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">33</div></a></div><hr/><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><a class="site-page" href="/link/"><i class="fa-fw fas fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于我</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7')"><nav id="nav"><span id="blog_name"><a id="site-name" href="/">Eryoung2的个人博客</a></span><div id="menus"><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><a class="site-page" href="/link/"><i class="fa-fw fas fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于我</span></a></div></div><div id="toggle-menu"><a class="site-page"><i class="fas fa-bars fa-fw"></i></a></div></div></nav><div id="post-info"><h1 class="post-title">深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-04T12:59:41.000Z" title="发表于 2026-12-04 20:59:41">2026-12-04</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-04T13:04:03.404Z" title="更新于 2026-12-04 21:04:03">2026-12-04</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E4%BA%91%E5%8E%9F%E7%94%9F/">云原生</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-wordcount"><i class="far fa-file-word fa-fw post-meta-icon"></i><span class="post-meta-label">字数总计:</span><span class="word-count">2.8k</span><span class="post-meta-separator">|</span><i class="far fa-clock fa-fw post-meta-icon"></i><span class="post-meta-label">阅读时长:</span><span>9分钟</span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="post-content" id="article-container"><h1 id="深入浅出-Kubernetes-三大核心接口：CRI、CNI-与-CSI"><a href="#深入浅出-Kubernetes-三大核心接口：CRI、CNI-与-CSI" class="headerlink" title="深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI"></a>深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI</h1><p>在云原生领域，Kubernetes（K8s）之所以能够成为容器编排的事实标准，很大程度上归功于其<strong>高度可扩展的插件化架构</strong>。Kubernetes 本身并不直接“制造”容器、搭建物理网络或提供底层存储，而是将自己定位为“控制平面与编排大脑”，通过定义清晰的<strong>标准接口</strong>，把计算、网络、存储的具体实现彻底解耦并交给社区与生态厂商。</p>
+<p>这三大支柱接口，正是我们常说的 <strong>CRI、CNI 与 CSI</strong>。</p>
+<p>本文将带你全面梳理这三者的设计初衷、核心原理、主流实现，以及当一个 Pod 启动时，它们是如何协同工作的。</p>
+<hr>
+<h2 id="一、全局视角：三驾马车各司其职"><a href="#一、全局视角：三驾马车各司其职" class="headerlink" title="一、全局视角：三驾马车各司其职"></a>一、全局视角：三驾马车各司其职</h2><p>如果把一个 Pod 的运行比作搭建一栋房子：</p>
+<ul>
+<li><strong>CRI（Container Runtime Interface，容器运行时接口）</strong>：负责“盖房子并启动家电”，即容器与镜像的全生命周期管理（<strong>计算维度</strong>）。</li>
+<li><strong>CNI（Container Network Interface，容器网络接口）</strong>：负责“通水通电通宽带”，即为 Pod 分配 IP 并打通容器间的通信链路（<strong>网络维度</strong>）。</li>
+<li><strong>CSI（Container Storage Interface，容器存储接口）</strong>：负责“提供仓库与储物柜”，即持久化存储卷的创建、挂载与卸载（<strong>存储维度</strong>）。</li>
+</ul>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">flowchart LR</span><br><span class="line">    Kubelet[&quot;kubelet (节点代理)&quot;]</span><br><span class="line">    APIServer[&quot;kube-apiserver&quot;]</span><br><span class="line"></span><br><span class="line">    Kubelet -- &quot;gRPC (Unix Socket)&quot; --&gt; CRI[&quot;CRI 实现 (containerd / CRI-O)&quot;]</span><br><span class="line">    CRI -- &quot;调用 CNI 二进制 (stdin JSON)&quot; --&gt; CNI[&quot;CNI 插件 (Calico / Cilium / Flannel)&quot;]</span><br><span class="line">    Kubelet -- &quot;gRPC (Unix Socket)&quot; --&gt; CSINode[&quot;CSI Node 插件 (DaemonSet)&quot;]</span><br><span class="line">    APIServer &lt;-- &quot;Watch PVC/PV/VolumeAttachment&quot; --&gt; CSIController[&quot;CSI Controller + Sidecar (Deployment)&quot;]</span><br></pre></td></tr></table></figure>
+
+<hr>
+<h2 id="二、CRI：容器运行时接口"><a href="#二、CRI：容器运行时接口" class="headerlink" title="二、CRI：容器运行时接口"></a>二、CRI：容器运行时接口</h2><h3 id="1-为什么需要-CRI？"><a href="#1-为什么需要-CRI？" class="headerlink" title="1. 为什么需要 CRI？"></a>1. 为什么需要 CRI？</h3><p>在 Kubernetes 早期版本中，对容器运行时的调用是<strong>硬编码</strong>在 <code>kubelet</code> 源码中的。最初 <code>kubelet</code> 只支持 Docker，后来为了引入 rkt，代码里开始充斥大量的 <code>if/else</code> 分支。每增加一个新的容器运行时，都要修改 Kubernetes 核心代码，这种紧耦合让社区和第三方开发者都苦不堪言。</p>
+<p>为了解决这个问题，Kubernetes 在 1.5 版本正式引入了 <strong>CRI</strong>。</p>
+<h3 id="2-核心原理与通信方式"><a href="#2-核心原理与通信方式" class="headerlink" title="2. 核心原理与通信方式"></a>2. 核心原理与通信方式</h3><p>CRI 是一套基于 <strong>gRPC</strong> 的客户端-服务端协议，通过本机 <strong>Unix Domain Socket</strong> 进行通信：</p>
+<ul>
+<li><strong>客户端</strong>：<code>kubelet</code>。</li>
+<li><strong>服务端</strong>：实现了 CRI 接口的容器运行时（称为 CRI Shim 或原生支持 CRI 的运行时）。</li>
+</ul>
+<p>CRI 协议主要包含两组 gRPC 服务：</p>
+<ol>
+<li>**<code>RuntimeService</code>**：负责 Pod Sandbox（沙箱，即 Pod 的共享网络与资源边界，通常表现为一个 <code>pause</code> 容器）和业务容器的生命周期管理（创建、启动、停止、删除、状态查询、执行 <code>exec</code> 命令等）。</li>
+<li>**<code>ImageService</code>**：负责容器镜像的管理（拉取、列出、删除、获取镜像文件系统信息等）。</li>
+</ol>
+<h3 id="3-历史插曲：为什么-K8s-移除了-Docker？"><a href="#3-历史插曲：为什么-K8s-移除了-Docker？" class="headerlink" title="3. 历史插曲：为什么 K8s 移除了 Docker？"></a>3. 历史插曲：为什么 K8s 移除了 Docker？</h3><p>很多人曾经困惑：“K8s 弃用 Docker 是不是不用 Docker 镜像了？”其实并非如此。</p>
+<p>Docker Engine 诞生于 CRI 出现之前，自身并没有原生实现 CRI 接口。Kubernetes 为了兼容 Docker，在 <code>kubelet</code> 内部维护了一个名为 <code>dockershim</code> 的转换层。随着生态成熟，Kubernetes 发现 <code>containerd</code>（原本就是 Docker 底层剥离出来的运行时）和 <code>CRI-O</code> 等运行时已经<strong>原生支持 CRI</strong>，维护 <code>dockershim</code> 成了多余的负担。于是 Kubernetes 在 1.20 宣布弃用、并在 **1.24 版本正式移除了 <code>dockershim</code>**。容器镜像依然遵循 OCI（Open Container Initiative）标准，Docker 构建的镜像完全可以无缝运行在 <code>containerd</code> 或 <code>CRI-O</code> 上。</p>
+<ul>
+<li><strong>常见 CRI 实现</strong>：<code>containerd</code>、<code>CRI-O</code>、<code>cri-dockerd</code>（第三方桥接）。</li>
+</ul>
+<hr>
+<h2 id="三、CNI：容器网络接口"><a href="#三、CNI：容器网络接口" class="headerlink" title="三、CNI：容器网络接口"></a>三、CNI：容器网络接口</h2><h3 id="1-为什么需要-CNI？"><a href="#1-为什么需要-CNI？" class="headerlink" title="1. 为什么需要 CNI？"></a>1. 为什么需要 CNI？</h3><p>与 CRI 不同，<strong>CNI 并非 Kubernetes 独创</strong>，它最初由 CoreOS 发起，现已成为 CNCF 托管的通用容器网络规范（Mesos、Podman 等也使用它）。</p>
+<p>容器网络方案百花齐放：有的基于 Overlay 隧道（如 VXLAN），有的基于路由直连（如 BGP），还有的利用现代 Linux 内核的 eBPF 技术实现高性能转发。CNI 的目标就是用最简单的方式，屏蔽底层网络实现的差异，只专注做好一件事：<strong>配置容器的网络接口与 IP 地址</strong>。</p>
+<h3 id="2-核心原理与调用方式"><a href="#2-核心原理与调用方式" class="headerlink" title="2. 核心原理与调用方式"></a>2. 核心原理与调用方式</h3><p>相比于 CRI 和 CSI 使用 gRPC 长驻进程通信，CNI 的设计极其轻量——它采用<strong>可执行二进制文件 + 环境变量 + 标准输入&#x2F;输出（JSON）</strong>的规范：</p>
+<ol>
+<li><strong>配置与二进制目录</strong>：<ul>
+<li>网络配置文件默认存放在 <code>/etc/cni/net.d/</code>（JSON 格式，定义网段、插件类型等）。</li>
+<li>插件可执行文件默认存放在 <code>/opt/cni/bin/</code>。</li>
+</ul>
+</li>
+<li><strong>谁来调用 CNI？</strong><br>在现代 Kubernetes 架构中，由<strong>容器运行时（如 <code>containerd</code> 的 CRI 插件）</strong>在创建或销毁 Pod Sandbox 时，直接调用 CNI 插件。</li>
+<li><strong>执行过程</strong>：<br>运行时通过环境变量传递上下文（如 <code>CNI_COMMAND</code>、<code>CNI_CONTAINERID</code>、<code>CNI_NETNS</code>、<code>CNI_IFNAME</code>），并将 <code>/etc/cni/net.d/</code> 中的配置通过标准输入（<code>stdin</code>）传给 CNI 二进制文件。</li>
+<li><strong>核心操作指令（<code>CNI_COMMAND</code>）</strong>：<ul>
+<li><code>ADD</code>：将容器加入到指定网络（通常包括创建 veth pair、一端放入容器 Network Namespace、另一端连入网桥或路由、调用 IPAM 插件分配 IP）。</li>
+<li><code>DEL</code>：当 Pod 销毁时，清理网卡与释放 IP。</li>
+<li><code>CHECK</code>：检查容器网络状态是否符合预期。</li>
+<li><code>VERSION</code>：查询插件支持的 CNI 规范版本。</li>
+</ul>
+</li>
+</ol>
+<h3 id="3-常见-CNI-实现"><a href="#3-常见-CNI-实现" class="headerlink" title="3. 常见 CNI 实现"></a>3. 常见 CNI 实现</h3><ul>
+<li><strong>Flannel</strong>：简单易用，常用于入门或中小规模集群，默认使用 VXLAN Overlay 模式。</li>
+<li><strong>Calico</strong>：生产环境主力之一，支持 BGP 路由、IPIP&#x2F;VXLAN 以及强大的 <code>NetworkPolicy</code> 网络策略控制。</li>
+<li><strong>Cilium</strong>：基于 <strong>eBPF</strong> 技术的新一代网络方案，绕过传统 <code>iptables</code> 瓶颈，在高性能转发、服务网格和可观测性上表现突出。</li>
+</ul>
+<hr>
+<h2 id="四、CSI：容器存储接口"><a href="#四、CSI：容器存储接口" class="headerlink" title="四、CSI：容器存储接口"></a>四、CSI：容器存储接口</h2><h3 id="1-为什么需要-CSI？"><a href="#1-为什么需要-CSI？" class="headerlink" title="1. 为什么需要 CSI？"></a>1. 为什么需要 CSI？</h3><p>早期的 Kubernetes 将云厂商的存储驱动（如 AWS EBS、GCE PD、Ceph 等）直接编译在 K8s 的核心代码库中（即 <strong>In-tree</strong> 模式）。这带来了两个严重问题：</p>
+<ul>
+<li><strong>发布周期绑定</strong>：存储厂商修复一个 Bug 或支持一个新特性，必须等待 Kubernetes 发布新版本。</li>
+<li><strong>安全与稳定性风险</strong>：第三方存储驱动的代码缺陷可能直接导致核心组件（如 <code>kube-controller-manager</code> 或 <code>kubelet</code>）崩溃。</li>
+</ul>
+<p>为了彻底实现存储插件的 <strong>Out-of-tree（核心库外独立演化）</strong>，Kubernetes 联合 Mesos、Cloud Foundry 等社区共同推出了 <strong>CSI</strong> 规范。</p>
+<h3 id="2-核心原理与架构拆解"><a href="#2-核心原理与架构拆解" class="headerlink" title="2. 核心原理与架构拆解"></a>2. 核心原理与架构拆解</h3><p>CSI 同样基于 <strong>gRPC</strong> over Unix Domain Socket，规范定义了三个核心服务：<code>Identity</code>（插件身份与能力探测）、<code>Controller</code>（集群级控制面）和 <code>Node</code>（节点级数据面）。</p>
+<p>在 Kubernetes 中部署一个 CSI 驱动，通常采用 <strong>“厂商业务容器 + 官方通用 Sidecar 容器”</strong> 的组合模式：</p>
+<ol>
+<li><strong>Controller 组件（通常以 Deployment 部署）</strong>：<ul>
+<li>负责不依赖于特定节点的集群级存储操作。</li>
+<li>常见官方 Sidecar：<code>external-provisioner</code>（监听 PVC 创建存储卷）、<code>external-attacher</code>（监听 <code>VolumeAttachment</code> 将磁盘挂载到目标节点）、<code>external-resizer</code>（扩容）、<code>external-snapshotter</code>（快照）。</li>
+<li>对应 CSI 接口：<code>CreateVolume</code> &#x2F; <code>DeleteVolume</code>、<code>ControllerPublishVolume</code>（Attach）&#x2F; <code>ControllerUnpublishVolume</code>（Detach）。</li>
+</ul>
+</li>
+<li><strong>Node 组件（以 DaemonSet 部署在每个节点上）</strong>：<ul>
+<li>负责节点本地的存储格式化与挂载操作。</li>
+<li>常见官方 Sidecar：<code>node-driver-registrar</code>（通过 <code>/var/lib/kubelet/plugins_registry/</code> 向 <code>kubelet</code> 注册该节点上的 CSI 插件）。</li>
+<li>对应 CSI 接口：<ul>
+<li><code>NodeStageVolume</code>：对刚 Attach 到节点的块设备进行格式化，并挂载到节点上的一个全局临时目录。</li>
+<li><code>NodePublishVolume</code>：通过 Bind Mount 将全局目录挂载到特定 Pod 的容器目录中，使容器可见。</li>
+<li>（卸载时则逆向执行 <code>NodeUnpublishVolume</code> 和 <code>NodeUnstageVolume</code>）。</li>
+</ul>
+</li>
+</ul>
+</li>
+</ol>
+<h3 id="3-常见-CSI-实现"><a href="#3-常见-CSI-实现" class="headerlink" title="3. 常见 CSI 实现"></a>3. 常见 CSI 实现</h3><ul>
+<li>云厂商驱动：AWS EBS CSI Driver、阿里云 Disk&#x2F;NAS CSI 等。</li>
+<li>开源分布式存储：Ceph-CSI（常配合 Rook 使用）、Longhorn、OpenEBS、NFS CSI Driver 等。</li>
+</ul>
+<hr>
+<h2 id="五、横向对比：一张表看懂-CRI、CNI、CSI"><a href="#五、横向对比：一张表看懂-CRI、CNI、CSI" class="headerlink" title="五、横向对比：一张表看懂 CRI、CNI、CSI"></a>五、横向对比：一张表看懂 CRI、CNI、CSI</h2><table>
+<thead>
+<tr>
+<th align="left">对比维度</th>
+<th align="left">CRI (容器运行时接口)</th>
+<th align="left">CNI (容器网络接口)</th>
+<th align="left">CSI (容器存储接口)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>管理资源</strong></td>
+<td align="left">计算（Pod 沙箱、容器、镜像）</td>
+<td align="left">网络（IP 分配、虚拟网卡、路由）</td>
+<td align="left">存储（存储卷创建、挂载、快照、扩容）</td>
+</tr>
+<tr>
+<td align="left"><strong>通信机制</strong></td>
+<td align="left"><strong>gRPC</strong> (Unix Domain Socket)</td>
+<td align="left"><strong>可执行二进制文件</strong> + JSON (stdin&#x2F;stdout) + 环境变量</td>
+<td align="left"><strong>gRPC</strong> (Unix Domain Socket)</td>
+</tr>
+<tr>
+<td align="left"><strong>主要调用方</strong></td>
+<td align="left"><code>kubelet</code></td>
+<td align="left">容器运行时（如 <code>containerd</code>）</td>
+<td align="left">Controller 侧由 Sidecar 调用；Node 侧由 <code>kubelet</code> 调用</td>
+</tr>
+<tr>
+<td align="left"><strong>标准归属</strong></td>
+<td align="left">Kubernetes 原生定义</td>
+<td align="left">CNCF 通用网络规范</td>
+<td align="left">跨编排器通用存储规范（K8s 主导演化）</td>
+</tr>
+<tr>
+<td align="left"><strong>部署形态</strong></td>
+<td align="left">宿主机守护进程（systemd 管理）</td>
+<td align="left">节点上的二进制文件 + 配置文件（通常由 DaemonSet 分发）</td>
+<td align="left">K8s 内的 Deployment (Controller) + DaemonSet (Node)</td>
+</tr>
+<tr>
+<td align="left"><strong>典型实现</strong></td>
+<td align="left">containerd, CRI-O</td>
+<td align="left">Calico, Cilium, Flannel</td>
+<td align="left">Ceph-CSI, AWS EBS CSI, NFS CSI</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="六、实战串联：创建一个-Pod-时，它们如何协作？"><a href="#六、实战串联：创建一个-Pod-时，它们如何协作？" class="headerlink" title="六、实战串联：创建一个 Pod 时，它们如何协作？"></a>六、实战串联：创建一个 Pod 时，它们如何协作？</h2><p>假设我们提交了一个带有 PVC（持久化存储声明）的 Pod YAML，整个节点侧与存储侧的协作流程如下：</p>
+<ol>
+<li><strong>存储卷准备（CSI Controller）</strong>：<ul>
+<li><code>external-provisioner</code> 发现新的 PVC，调用 CSI Controller 的 <code>CreateVolume</code> 在后端存储创建一个新卷，并生成对应的 PV 完成绑定。</li>
+<li><code>kube-scheduler</code> 将 Pod 调度到目标节点 <code>Node A</code>。</li>
+<li><code>external-attacher</code> 监听到调度结果，调用 CSI Controller 的 <code>ControllerPublishVolume</code>，将存储卷挂载（Attach）到 <code>Node A</code> 宿主机上。</li>
+</ul>
+</li>
+<li><strong>本地挂载准备（CSI Node）</strong>：<ul>
+<li><code>Node A</code> 上的 <code>kubelet</code> 监听到 Pod 调度过来，开始处理卷挂载。</li>
+<li><code>kubelet</code> 通过 Unix Socket 调用 CSI Node 插件的 <code>NodeStageVolume</code>（格式化并挂载到节点全局目录）和 <code>NodePublishVolume</code>（Bind Mount 到 Pod 专属目录）。</li>
+</ul>
+</li>
+<li><strong>创建沙箱与打通网络（CRI + CNI）</strong>：<ul>
+<li><code>kubelet</code> 通过 CRI 调用 <code>containerd</code> 的 <code>RunPodSandbox</code>，创建一个 <code>pause</code> 容器以初始化 Pod 的 Network Namespace。</li>
+<li><code>containerd</code> 随即读取 <code>/etc/cni/net.d/</code> 配置，调用 <code>/opt/cni/bin/</code> 下的 CNI 插件（执行 <code>ADD</code> 命令），为 <code>pause</code> 容器配置虚拟网卡、分配 Pod IP 并打通路由。</li>
+</ul>
+</li>
+<li><strong>拉取镜像并启动业务容器（CRI）</strong>：<ul>
+<li><code>kubelet</code> 通过 CRI 的 <code>ImageService</code> 检查并拉取业务镜像（<code>PullImage</code>）。</li>
+<li><code>kubelet</code> 通过 CRI 的 <code>RuntimeService</code> 调用 <code>CreateContainer</code> 与 <code>StartContainer</code>，加入 <code>pause</code> 容器的网络命名空间，并将第 2 步准备好的存储目录挂载进业务容器。</li>
+</ul>
+</li>
+</ol>
+<p>至此，一个拥有独立网络 IP 和持久化存储的 Pod 就正式运行起来了。</p>
+<hr>
+<h2 id="结语"><a href="#结语" class="headerlink" title="结语"></a>结语</h2><p>CRI、CNI、CSI 的设计体现了软件工程中经典的<strong>“依赖倒置”与“面向接口编程”</strong>原则：</p>
+<ul>
+<li>Kubernetes 只定义标准边界，不干涉底层实现细节；</li>
+<li>容器运行时、网络与存储厂商只需专注于实现标准接口，就能无缝接入庞大的云原生生态。</li>
+</ul>
+<p>理解这三者的边界与协作流程，不仅是深入掌握 Kubernetes 底层原理的必经之路，在日常排查诸如 <em>“Pod 卡在 ContainerCreating”</em>（通常涉及 CNI 分配 IP 失败或 CSI 挂载卷超时）等生产故障时，也能让你快速精准地定位问题所在。</p>
+<h2 id="铭谢"><a href="#铭谢" class="headerlink" title="铭谢"></a>铭谢</h2><p><strong>Gemini生成，eryoung2审核。</strong></p>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta">文章作者: </span><span class="post-copyright-info"><a href="http://eryoung2.github.io">ErYoung2</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta">文章链接: </span><span class="post-copyright-info"><a href="http://eryoung2.github.io/2026/12/04/%E6%B7%B1%E5%85%A5%E6%B5%85%E5%87%BA-Kubernetes-%E4%B8%89%E5%A4%A7%E6%A0%B8%E5%BF%83%E6%8E%A5%E5%8F%A3%EF%BC%9ACRI%E3%80%81CNI-%E4%B8%8E-CSI/">http://eryoung2.github.io/2026/12/04/%E6%B7%B1%E5%85%A5%E6%B5%85%E5%87%BA-Kubernetes-%E4%B8%89%E5%A4%A7%E6%A0%B8%E5%BF%83%E6%8E%A5%E5%8F%A3%EF%BC%9ACRI%E3%80%81CNI-%E4%B8%8E-CSI/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta">版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来自 <a href="http://eryoung2.github.io" target="_blank">Eryoung2的个人博客</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/k8s/">k8s</a></div><div class="post_share"><div class="social-share" data-image="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/social-share.js/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/gh/overtrue/share.js@master/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><div class="next-post pull-full"><a href="/2026/11/29/K8S%E5%90%84%E7%A7%8DPort%E8%AF%A6%E8%A7%A3/"><img class="next-cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="pagination-info"><div class="label">下一篇</div><div class="next_info">K8S各种Port详解</div></div></a></div></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><div><a href="/2026/11/26/K8S-Service%E7%9A%84%E5%9B%9B%E7%A7%8D%E6%9A%B4%E9%9C%B2%E6%96%B9%E5%BC%8F/" title="K8S Service的四种暴露方式"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-26</div><div class="title">K8S Service的四种暴露方式</div></div></a></div><div><a href="/2026/11/29/K8S%E5%90%84%E7%A7%8DPort%E8%AF%A6%E8%A7%A3/" title="K8S各种Port详解"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-29</div><div class="title">K8S各种Port详解</div></div></a></div><div><a href="/2022/07/19/kubeadm%E4%BB%8B%E7%BB%8D/" title="kubeadm介绍"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2022-07-19</div><div class="title">kubeadm介绍</div></div></a></div><div><a href="/2022/07/13/k8s-crio-podman%E6%90%AD%E5%BB%BA%E9%9B%86%E7%BE%A4/" title="k8s+crio+podman搭建集群"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2022-07-13</div><div class="title">k8s+crio+podman搭建集群</div></div></a></div></div></div><hr/><div id="post-comment"><div class="comment-head"><div class="comment-headline"><i class="fas fa-comments fa-fw"></i><span> 评论</span></div><div id="comment-switch"><span class="first-comment">Valine</span><span class="switch-btn"></span><span class="second-comment">Disqus</span></div></div><div class="comment-wrap"><div><div class="vcomment" id="vcomment"></div></div><div><div id="disqus_thread"></div></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info"><div class="is-center"><div class="avatar-img"><img src="/img/panda.png" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info__name">ErYoung2</div><div class="author-info__description"></div></div><div class="card-info-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">145</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">71</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">33</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/ErYoung2"><i class="fab fa-github"></i><span>Follow Me</span></a></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">eryoung2写字的地方</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-1"><a class="toc-link" href="#%E6%B7%B1%E5%85%A5%E6%B5%85%E5%87%BA-Kubernetes-%E4%B8%89%E5%A4%A7%E6%A0%B8%E5%BF%83%E6%8E%A5%E5%8F%A3%EF%BC%9ACRI%E3%80%81CNI-%E4%B8%8E-CSI"><span class="toc-number">1.</span> <span class="toc-text">深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E5%85%A8%E5%B1%80%E8%A7%86%E8%A7%92%EF%BC%9A%E4%B8%89%E9%A9%BE%E9%A9%AC%E8%BD%A6%E5%90%84%E5%8F%B8%E5%85%B6%E8%81%8C"><span class="toc-number">1.1.</span> <span class="toc-text">一、全局视角：三驾马车各司其职</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81CRI%EF%BC%9A%E5%AE%B9%E5%99%A8%E8%BF%90%E8%A1%8C%E6%97%B6%E6%8E%A5%E5%8F%A3"><span class="toc-number">1.2.</span> <span class="toc-text">二、CRI：容器运行时接口</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81-CRI%EF%BC%9F"><span class="toc-number">1.2.1.</span> <span class="toc-text">1. 为什么需要 CRI？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E6%A0%B8%E5%BF%83%E5%8E%9F%E7%90%86%E4%B8%8E%E9%80%9A%E4%BF%A1%E6%96%B9%E5%BC%8F"><span class="toc-number">1.2.2.</span> <span class="toc-text">2. 核心原理与通信方式</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E5%8E%86%E5%8F%B2%E6%8F%92%E6%9B%B2%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88-K8s-%E7%A7%BB%E9%99%A4%E4%BA%86-Docker%EF%BC%9F"><span class="toc-number">1.2.3.</span> <span class="toc-text">3. 历史插曲：为什么 K8s 移除了 Docker？</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81CNI%EF%BC%9A%E5%AE%B9%E5%99%A8%E7%BD%91%E7%BB%9C%E6%8E%A5%E5%8F%A3"><span class="toc-number">1.3.</span> <span class="toc-text">三、CNI：容器网络接口</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81-CNI%EF%BC%9F"><span class="toc-number">1.3.1.</span> <span class="toc-text">1. 为什么需要 CNI？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E6%A0%B8%E5%BF%83%E5%8E%9F%E7%90%86%E4%B8%8E%E8%B0%83%E7%94%A8%E6%96%B9%E5%BC%8F"><span class="toc-number">1.3.2.</span> <span class="toc-text">2. 核心原理与调用方式</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E5%B8%B8%E8%A7%81-CNI-%E5%AE%9E%E7%8E%B0"><span class="toc-number">1.3.3.</span> <span class="toc-text">3. 常见 CNI 实现</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81CSI%EF%BC%9A%E5%AE%B9%E5%99%A8%E5%AD%98%E5%82%A8%E6%8E%A5%E5%8F%A3"><span class="toc-number">1.4.</span> <span class="toc-text">四、CSI：容器存储接口</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81-CSI%EF%BC%9F"><span class="toc-number">1.4.1.</span> <span class="toc-text">1. 为什么需要 CSI？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E6%A0%B8%E5%BF%83%E5%8E%9F%E7%90%86%E4%B8%8E%E6%9E%B6%E6%9E%84%E6%8B%86%E8%A7%A3"><span class="toc-number">1.4.2.</span> <span class="toc-text">2. 核心原理与架构拆解</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E5%B8%B8%E8%A7%81-CSI-%E5%AE%9E%E7%8E%B0"><span class="toc-number">1.4.3.</span> <span class="toc-text">3. 常见 CSI 实现</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E6%A8%AA%E5%90%91%E5%AF%B9%E6%AF%94%EF%BC%9A%E4%B8%80%E5%BC%A0%E8%A1%A8%E7%9C%8B%E6%87%82-CRI%E3%80%81CNI%E3%80%81CSI"><span class="toc-number">1.5.</span> <span class="toc-text">五、横向对比：一张表看懂 CRI、CNI、CSI</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E5%AE%9E%E6%88%98%E4%B8%B2%E8%81%94%EF%BC%9A%E5%88%9B%E5%BB%BA%E4%B8%80%E4%B8%AA-Pod-%E6%97%B6%EF%BC%8C%E5%AE%83%E4%BB%AC%E5%A6%82%E4%BD%95%E5%8D%8F%E4%BD%9C%EF%BC%9F"><span class="toc-number">1.6.</span> <span class="toc-text">六、实战串联：创建一个 Pod 时，它们如何协作？</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BB%93%E8%AF%AD"><span class="toc-number">1.7.</span> <span class="toc-text">结语</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%93%AD%E8%B0%A2"><span class="toc-number">1.8.</span> <span class="toc-text">铭谢</span></a></li></ol></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/04/%E6%B7%B1%E5%85%A5%E6%B5%85%E5%87%BA-Kubernetes-%E4%B8%89%E5%A4%A7%E6%A0%B8%E5%BF%83%E6%8E%A5%E5%8F%A3%EF%BC%9ACRI%E3%80%81CNI-%E4%B8%8E-CSI/" title="深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI"/></a><div class="content"><a class="title" href="/2026/12/04/%E6%B7%B1%E5%85%A5%E6%B5%85%E5%87%BA-Kubernetes-%E4%B8%89%E5%A4%A7%E6%A0%B8%E5%BF%83%E6%8E%A5%E5%8F%A3%EF%BC%9ACRI%E3%80%81CNI-%E4%B8%8E-CSI/" title="深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI">深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI</a><time datetime="2026-12-04T12:59:41.000Z" title="发表于 2026-12-04 20:59:41">2026-12-04</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/11/29/K8S%E5%90%84%E7%A7%8DPort%E8%AF%A6%E8%A7%A3/" title="K8S各种Port详解"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="K8S各种Port详解"/></a><div class="content"><a class="title" href="/2026/11/29/K8S%E5%90%84%E7%A7%8DPort%E8%AF%A6%E8%A7%A3/" title="K8S各种Port详解">K8S各种Port详解</a><time datetime="2026-11-29T15:36:57.000Z" title="发表于 2026-11-29 23:36:57">2026-11-29</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/11/26/K8S-Service%E7%9A%84%E5%9B%9B%E7%A7%8D%E6%9A%B4%E9%9C%B2%E6%96%B9%E5%BC%8F/" title="K8S Service的四种暴露方式"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="K8S Service的四种暴露方式"/></a><div class="content"><a class="title" href="/2026/11/26/K8S-Service%E7%9A%84%E5%9B%9B%E7%A7%8D%E6%9A%B4%E9%9C%B2%E6%96%B9%E5%BC%8F/" title="K8S Service的四种暴露方式">K8S Service的四种暴露方式</a><time datetime="2026-11-25T19:20:15.000Z" title="发表于 2026-11-26 03:20:15">2026-11-26</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/11/13/CNCF%E5%85%A8%E9%83%A8%E6%AF%95%E4%B8%9A%E9%A1%B9%E7%9B%AE/" title="CNCF全部毕业项目"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="CNCF全部毕业项目"/></a><div class="content"><a class="title" href="/2026/11/13/CNCF%E5%85%A8%E9%83%A8%E6%AF%95%E4%B8%9A%E9%A1%B9%E7%9B%AE/" title="CNCF全部毕业项目">CNCF全部毕业项目</a><time datetime="2026-11-13T02:12:02.000Z" title="发表于 2026-11-13 10:12:02">2026-11-13</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/11/10/%E9%BB%84%E4%BB%81%E5%8B%8B%E4%BA%8B%E4%BB%B6%E4%B9%8B%E6%88%91%E8%A7%81/" title="黄仁勋事件之我见"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="黄仁勋事件之我见"/></a><div class="content"><a class="title" href="/2026/11/10/%E9%BB%84%E4%BB%81%E5%8B%8B%E4%BA%8B%E4%BB%B6%E4%B9%8B%E6%88%91%E8%A7%81/" title="黄仁勋事件之我见">黄仁勋事件之我见</a><time datetime="2026-11-10T13:39:56.000Z" title="发表于 2026-11-10 21:39:56">2026-11-10</time></div></div></div></div></div></div></main><footer id="footer"><div id="footer-wrap"><div class="copyright">&copy;2020 - 2026 By ErYoung2</div><div class="framework-info"><span>框架 </span><a target="_blank" rel="noopener" href="https://hexo.io">Hexo</a><span class="footer-separator">|</span><span>主题 </span><a target="_blank" rel="noopener" href="https://github.com/jerryc127/hexo-theme-butterfly">Butterfly</a></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="浅色和深色模式转换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside_config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><a id="to_comment" href="#post-comment" title="直达评论"><i class="fas fa-comments"></i></a><button id="go-up" type="button" title="回到顶部"><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="https://cdn.jsdelivr.net/npm/@fancyapps/ui/dist/fancybox.umd.js"></script><script>var preloader = {
+  endLoading: () => {
+    document.body.style.overflow = 'auto';
+    document.getElementById('loading-box').classList.add("loaded")
+  },
+  initLoading: () => {
+    document.body.style.overflow = '';
+    document.getElementById('loading-box').classList.remove("loaded")
+
+  }
+}
+window.addEventListener('load',preloader.endLoading())</script><div class="js-pjax"><script>function loadValine () {
+  function initValine () {
+    const valine = new Valine(Object.assign({
+      el: '#vcomment',
+      appId: '',
+      appKey: '',
+      avatar: 'monsterid',
+      serverURLs: '',
+      emojiMaps: "",
+      path: window.location.pathname,
+      visitor: false
+    }, null))
+  }
+
+  if (typeof Valine === 'function') initValine() 
+  else getScript('https://cdn.jsdelivr.net/npm/valine/dist/Valine.min.js').then(initValine)
+}
+
+if ('Valine' === 'Valine' || !false) {
+  if (false) btf.loadComment(document.getElementById('vcomment'),loadValine)
+  else setTimeout(loadValine, 0)
+} else {
+  function loadOtherComment () {
+    loadValine()
+  }
+}</script><script>function loadDisqus () {
+  var disqus_config = function () {
+    this.page.url = 'http://eryoung2.github.io/2026/12/04/%E6%B7%B1%E5%85%A5%E6%B5%85%E5%87%BA-Kubernetes-%E4%B8%89%E5%A4%A7%E6%A0%B8%E5%BF%83%E6%8E%A5%E5%8F%A3%EF%BC%9ACRI%E3%80%81CNI-%E4%B8%8E-CSI/'
+    this.page.identifier = '2026/12/04/深入浅出-Kubernetes-三大核心接口：CRI、CNI-与-CSI/'
+    this.page.title = '深入浅出 Kubernetes 三大核心接口：CRI、CNI 与 CSI'
+  };
+
+  window.disqusReset = () => {
+    DISQUS.reset({
+      reload: true,
+      config: disqus_config
+    })
+  }
+
+  if (window.DISQUS) disqusReset()
+  else {
+    (function() { 
+      var d = document, s = d.createElement('script');
+      s.src = 'https://.disqus.com/embed.js';
+      s.setAttribute('data-timestamp', +new Date());
+      (d.head || d.body).appendChild(s);
+    })();
+  }
+}
+
+if ('Valine' === 'Disqus' || !false) {
+  if (false) btf.loadComment(document.getElementById('disqus_thread'), loadDisqus)
+  else loadDisqus()
+} else {
+  function loadOtherComment () {
+    loadDisqus()
+  }
+}
+</script></div><script src="/js/rate.js"></script><canvas class="fireworks" mobile="false"></canvas><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1/dist/fireworks.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = false;
+document.body.addEventListener('input', POWERMODE);
+</script><script id="click-heart" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1/dist/click-heart.min.js" async="async" mobile="true"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script></div></body></html>
