@@ -1,8 +1,9 @@
 ---
-title: hexo添加图床
+categories: 博客优化
+cnblogs_id: '23880099'
 date: 2022-06-16 23:10:16
 tags: hexo
-categories: 博客优化
+title: hexo添加图床
 ---
 
 ## 前言
@@ -40,3 +41,5 @@ post_asset_folder: true
 ![](https://raw.githubusercontent.com/ErYoung2/imgbed/master/2022/06/16-23-35-24-setup.png)
 
 然后就可以了。不得不说，挺好用的哈哈。
+
+![alt text](https://raw.githubusercontent.com/ErYoung2/imgbed/master/2026/12/05-11-15-41-image.png)
